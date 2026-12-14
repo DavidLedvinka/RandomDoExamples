@@ -63,7 +63,20 @@ theorem isProbabilityMeasure_ruin {p : ℝ} (h0 : 0 < p) (hp : p ≤ 1 / 2) (a :
 
 Write $`h(n)` for the probability of ruin from $`n` coins and $`r = (1 - p)/p`. Conditioning on the first round gives $`h(n+1) = p \, h(n+2) + (1-p) \, h(n)`, whose solutions with $`h(0) = 1` are $`h(n) = 1 - c \sum_{i < n} r^i`.
 
-For $`r \ge 1` the sum is unbounded, so $`c = 0`. For $`r < 1`, the function $`r^n` is a supermartingale that bounds $`h(n)`, by the rule `wp_loop_le` of RandomDo. So $`h(n)` tends to 0, which fixes $`c = 1 - r` and $`h(n) = r^n`.
+For $`r \ge 1` the sum is unbounded, so $`c = 0`. For $`r < 1`, the function $`r^n` does not change on average in a round, which gives the upper bound $`h(n) \le r^n`. In Lean, the tactic `vcgen` proves this bound, with this function as the invariant of the loop:
+
+```anchor ruin_spec
+/-- The probability of ruin is at most `((1 - p) / p) ^ a`. The invariant of the loop is this bound,
+for the current number of coins. -/
+lemma ruin_spec {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (a : ℕ) :
+    ⦃ atMost (ENNReal.ofReal (((1 - p) / p) ^ a)) ⦄ ruin (m := Measure) p a
+      ⦃ fun _ ↦ exactly 1 ⦄ := by
+  unfold ruin
+  vcgen invariants
+  · fun ruined (coins, _) ↦ atMost (if ruined then 1 else ENNReal.ofReal (((1 - p) / p) ^ coins))
+```
+
+So $`h(n)` tends to 0, which fixes $`c = 1 - r` and $`h(n) = r^n`.
 
 # Feature: programs that may not return
 

@@ -7,6 +7,8 @@ module
 
 public import RandomDoExamples.ForRandomDo
 
+import Lean.Elab.Tactic.VCGen
+
 /-!
 # Gambler's ruin
 
@@ -22,12 +24,20 @@ forever: the mass of its measure is the probability of ruin.
 
 * `ruin_apply_univ`: the probability of ruin is `min 1 (((1 - p) / p) ^ a)`.
 * `isProbabilityMeasure_ruin`: for `0 < p ≤ 1 / 2`, the gambler is ruined with probability `1`.
+* `GamblersRuin.ruin_spec`: an upper bound, for every `p`, proved with the tactic `vcgen`.
+
+## Implementation notes
+
+The tactic `vcgen` is experimental in Lean, hence the option `experimental.vcgen`.
 -/
 
 @[expose] public section
 
 open MeasureTheory ProbabilityTheory Distributions Filter Std.WP
+open MeasureTheory.WP ExpectationBounds
 open scoped ENNReal Topology
+
+set_option experimental.vcgen true
 
 section Program
 
@@ -128,26 +138,40 @@ lemma prob_succ {p : ℝ} (h0 : 0 ≤ p) (h1 : p ≤ 1) (n : ℕ) :
   rw [prob_eq_lintegral, lintegral_playRound_succ h0 h1]
   simp [prob_eq h0 h1 _ 1]
 
-/-- For `1 / 2 ≤ p`, the function `n ↦ ((1 - p) / p) ^ n` of the number of coins is a
-supermartingale equal to `1` at ruin, so it bounds the probability of ruin. -/
-lemma prob_le {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (n t : ℕ) :
-    prob p (n, t) ≤ ENNReal.ofReal (((1 - p) / p) ^ n) := by
-  have hr : 0 ≤ (1 - p) / p := div_nonneg (by linarith) h0.le
-  have h := Measure.wp_loop_le (fun s : ℕ × ℕ ↦ ENNReal.ofReal (((1 - p) / p) ^ s.1)) (fun _ ↦ 1)
-    estack⟨⟩ (measurable_playRound p) measurable_const ?_ (n, t)
-  · simpa [Measure.wp_eq_lintegral, prob] using h
-  rintro ⟨n, t⟩
-  rw [Measure.wp_eq_lintegral]
-  cases n with
-  | zero => simp [lintegral_playRound_zero]
-  | succ n =>
-    rw [lintegral_playRound_succ h0.le h1, ← ENNReal.ofReal_mul h0.le,
-      ← ENNReal.ofReal_mul (by linarith), ← ENNReal.ofReal_add (by positivity)
-        (mul_nonneg (by linarith) (by positivity))]
+-- ANCHOR: ruin_spec
+/-- The probability of ruin is at most `((1 - p) / p) ^ a`. The invariant of the loop is this bound,
+for the current number of coins. -/
+lemma ruin_spec {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (a : ℕ) :
+    ⦃ atMost (ENNReal.ofReal (((1 - p) / p) ^ a)) ⦄ ruin (m := Measure) p a
+      ⦃ fun _ ↦ exactly 1 ⦄ := by
+  unfold ruin
+  vcgen invariants
+  · fun ruined (coins, _) ↦ atMost (if ruined then 1 else ENNReal.ofReal (((1 - p) / p) ^ coins))
+-- ANCHOR_END: ruin_spec
+  case vc6 => simp
+  case vc7 coins _ hcoins =>
+    -- The invariant is constant on average in a round.
+    refine ⟨by simp, ?_⟩
+    simp (disch := exact measurable_fun_forInStep (by fun_prop) (by fun_prop)) only
+      [binderNameHint, wp_mPure, lintegral_bernoulli h0.le h1]
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hcoins
+    have hr : 0 ≤ (1 - p) / p := div_nonneg (by linarith) h0.le
+    simp only [ub_atMost, ite_true, Bool.false_eq_true, ite_false, Nat.succ_eq_add_one,
+      Nat.add_sub_cancel]
+    rw [← ENNReal.ofReal_mul h0.le, ← ENNReal.ofReal_mul (by linarith),
+      ← ENNReal.ofReal_add (by positivity) (mul_nonneg (by linarith) (by positivity))]
     refine ENNReal.ofReal_le_ofReal (le_of_eq ?_)
     simp only [pow_succ]
     field_simp
     ring
+  case vc10 hn => simp_all
+  all_goals first
+    | simp; done
+    | fun_prop
+
+lemma prob_le {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (n : ℕ) :
+    prob p (n, 0) ≤ ENNReal.ofReal (((1 - p) / p) ^ n) := by
+  simpa [ruin_univ_eq_prob] using ruin_spec h0 h1 n
 
 /-- The bounded solutions of the recursion of `prob_succ`, with value `1` at `0`. -/
 private lemma eq_one_sub_geom_sum {h : ℕ → ℝ} {p : ℝ} (h0 : 0 < p) (hz : h 0 = 1)
@@ -195,7 +219,7 @@ theorem ruin_apply_univ {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (a : ℕ) :
   · -- For `r < 1`, `h n ≤ r ^ n` tends to `0`, which gives `h 1 = r`.
     have hlim : Tendsto h atTop (𝓝 0) := by
       refine squeeze_zero hh0 (fun n ↦ ?_) (tendsto_pow_atTop_nhds_zero_of_lt_one hr hr1)
-      exact ENNReal.toReal_le_of_le_ofReal (by positivity) (prob_le h0 h1 n 0)
+      exact ENNReal.toReal_le_of_le_ofReal (by positivity) (prob_le h0 h1 n)
     have hlim' : Tendsto h atTop (𝓝 (1 - (1 - h 1) * (1 - r)⁻¹)) :=
       (((hasSum_geometric_of_lt_one hr hr1).tendsto_sum_nat.const_mul _).const_sub _).congr
         fun n ↦ (hgeom n).symm

@@ -8,6 +8,8 @@ module
 public import Mathlib.Probability.Moments.SubGaussian
 public import RandomDoExamples.ForRandomDo
 
+import Lean.Elab.Tactic.VCGen
+
 /-!
 # The Gaussian mechanism of differential privacy
 
@@ -22,8 +24,14 @@ program is differentially private.
 
 ## Main statements
 
+* `GaussianMechanism.noisySum_eq_gaussianReal`: the law of the output is a Gaussian. The proof uses
+  the tactic `vcgen` with the invariant of the loop.
 * `noisySum_private`: with noise of variance `v`, the program is `(ε, δ)`-differentially private for
   `δ = exp (-(ε - 1 / (2 * v)) ^ 2 * v / 2)`.
+
+## Implementation notes
+
+The tactic `vcgen` is experimental in Lean, hence the option `experimental.vcgen`.
 
 ## References
 
@@ -33,8 +41,11 @@ program is differentially private.
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory Distributions Set
+open MeasureTheory ProbabilityTheory Distributions Set Std.WP
+open MeasureTheory.WP ExpectationBounds
 open scoped ENNReal NNReal
+
+set_option experimental.vcgen true
 
 section Program
 
@@ -66,32 +77,34 @@ namespace GaussianMechanism
 noncomputable def clippedSum (xs : List ℝ) : ℝ := (xs.map fun x ↦ min 1 (max 0 x)).sum
 -- ANCHOR_END: clippedSum
 
+-- ANCHOR: noisySum_spec
+/-- The invariant of the loop is the expectation of `Q` at the end, from the current `total`. -/
+lemma noisySum_spec (v : ℝ≥0) (xs : List ℝ) {Q : ℝ → ℝ≥0∞} (hQ : Measurable Q) :
+    ⦃ exactly (∫⁻ z, Q z ∂gaussianReal (clippedSum xs) v) ⦄ noisySum (m := Measure) v xs
+      ⦃ fun z ↦ exactly (Q z) ⦄ := by
+  have hmeas (c : ℝ) : Measurable fun total ↦ ∫⁻ z, Q z ∂gaussianReal (total + c) v :=
+    (Measure.measurable_lintegral hQ).comp (by fun_prop)
+  unfold noisySum
+  vcgen invariants
+  · fun _ rest total ↦ exactly (∫⁻ z, Q z ∂gaussianReal (total + clippedSum rest) v)
+-- ANCHOR_END: noisySum_spec
+  case vc1 => simp
+  case vc2 total =>
+    have h : ∫⁻ z, Q (total + z) ∂gaussianReal 0 v = ∫⁻ z, Q z ∂gaussianReal total v := by
+      rw [← lintegral_map (f := Q) hQ (measurable_const_add total), gaussianReal_map_const_add,
+        zero_add]
+    simp (disch := fun_prop) [binderNameHint, h, clippedSum]
+  case vc7 => simp [total, clippedSum, add_assoc]
+  all_goals first
+    | fun_prop
+    | rdo_measurable
+
 -- ANCHOR: noisySum_eq_gaussianReal
 /-- The law of the output is a Gaussian, centered at the sum of the clipped values. -/
 lemma noisySum_eq_gaussianReal (v : ℝ≥0) (xs : List ℝ) :
-    noisySum (m := Measure) v xs = gaussianReal (clippedSum xs) v := by
+    noisySum (m := Measure) v xs = gaussianReal (clippedSum xs) v :=
+  Measure.eq_of_forall_triple fun _ hQ ↦ noisySum_spec v xs hQ
 -- ANCHOR_END: noisySum_eq_gaussianReal
-  let loop (xs : List ℝ) (a : ℝ) : Measure ℝ :=
-    mForIn xs a fun x total ↦ mPure (.yield (total + min 1 (max 0 x)))
-  have hmeas (xs : List ℝ) : Measurable (loop xs) := by
-    dsimp only [loop]
-    rdo_measurable
-  have hloop (xs : List ℝ) (a : ℝ) : loop xs a = Measure.dirac (a + clippedSum xs) := by
-    induction xs generalizing a with
-    | nil => simp [loop, clippedSum, mPure_def]
-    | cons x xs ih =>
-      have h := ih (a + min 1 (max 0 x))
-      dsimp only [loop] at h ⊢
-      rw [List.mForIn_cons, mBind_def, mPure_def,
-        Measure.dirac_bind (measurable_fun_forInStep (by fun_prop) (hmeas xs))]
-      simpa [clippedSum, add_assoc] using h
-  have hunfold : noisySum (m := Measure) v xs = (loop xs 0).bind fun total ↦
-      (gaussianReal 0 v).bind fun noise ↦ Measure.dirac (total + noise) := rfl
-  have hnoise (total : ℝ) : ((gaussianReal 0 v).bind fun noise ↦ Measure.dirac (total + noise)) =
-      gaussianReal total v := by
-    rw [Measure.bind_dirac_eq_map _ (by fun_prop), gaussianReal_map_const_add, zero_add]
-  simp_rw [hunfold, hnoise, hloop]
-  rw [Measure.dirac_bind (by fun_prop), zero_add]
 
 /-- Adding or removing one value changes the sum by at most `1`. -/
 lemma abs_clippedSum_sub_le {xs ys : List ℝ} (h : Neighbors xs ys) :

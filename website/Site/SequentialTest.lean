@@ -75,16 +75,26 @@ theorem gaussianTest_apply_univ_le (δ α : ℝ) :
 
 # How the proof goes
 
-Let $`E` be the product of the e-values. The quantity $`\alpha E` is a supermartingale: on average, it does not increase in a round. It starts at $`\alpha`, and is at least 1 when the test rejects. The rule `wp_loop_le` of RandomDo turns such a quantity into a bound on the loop, whether or not the loop ends. What remains is to check one round.
+Let $`E` be the product of the e-values. The quantity $`\alpha E` is a supermartingale: on average, it does not increase in a round. It starts at $`\alpha`, and is at least 1 when the test rejects. RandomDo turns such a quantity into a bound on the loop, whether or not the loop ends. What remains is to check one round.
 
-# Feature: a rule for loops
+# Feature: upper bounds without termination
 
 :::::html div (id := "feature")
-The *weakest preexpectation* of a program, for a function $`Q \ge 0` of its output, is the expectation of $`Q`. RandomDo has rules to bound it, and `wp_loop_le` is the one for loops. It asks for a function $`V \ge 0` of the state such that one round from any state $`s` satisfies
+A specification can be an upper bound on an expectation, with `atMost`. The expectation of 1 is the probability that the program returns, so here it is the probability that the test rejects. The invariant of the loop is an upper bound that depends on the state: 1 once the test has rejected, and $`\alpha E` before.
 
-$$`\mathbb{E}\left[Q(\text{output}) \, \mathbf{1}_{\text{the loop ends}} + V(\text{next state}) \, \mathbf{1}_{\text{the loop goes on}}\right] \le V(s).`
+```anchor seqTest_spec
+/-- The test rejects with probability at most `α`. The invariant of the loop is an upper bound on
+the probability of rejection: `1` once the test has rejected, and `α * E` before. -/
+theorem seqTest_spec (μ : Measure ℝ) [IsProbabilityMeasure μ] {eValue : ℝ → ℝ}
+    (he : Measurable eValue) (h0 : ∀ x, 0 ≤ eValue x)
+    (hμ : ∫⁻ x, ENNReal.ofReal (eValue x) ∂μ ≤ 1) (α : ℝ) :
+    ⦃ atMost (ENNReal.ofReal α) ⦄ seqTest μ eValue α ⦃ fun _ ↦ exactly 1 ⦄ := by
+  unfold seqTest
+  vcgen invariants
+  · fun rejected (_, E, _) ↦ atMost (if rejected then 1 else ENNReal.ofReal (α * E))
+```
 
-Then the expectation of $`Q` at the end of the loop, over the runs that end, is at most $`V(s)` from the state $`s`. Here $`Q = 1` and $`V = \alpha E`, which bounds the probability that the loop ends.
+For an upper bound, the loop does not have to end, and `vcgen` asks for no proof that it does. What remains to prove is that the invariant does not increase on average in a round. For a lower bound or an exact value, the expectation of the invariant over the runs that are still in the loop must also tend to 0.
 :::::
 
 ::::htmlDiv (class := "pager")

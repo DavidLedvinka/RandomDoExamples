@@ -18,12 +18,15 @@ These lemmas are about `Measure` and the distributions of `RandomDo`, rather tha
   measure.
 * `lintegral_bernoulli`, `lintegral_uniformInterval`: integration against the distributions
   `bernoulli p` and `uniformInterval 0 n` on `Measure`.
-* `uniformInterval_spec`: the specification of `uniformInterval 0 n` for the tactic `vcgen`.
+* `measurable_meet`: a conjunction of expectation bounds is measurable.
+* `wp_mPure`, `wp_ite_mPure`: the expectation bounds of the end of a round of a loop, in the goals
+  that `vcgen` leaves.
 -/
 
 @[expose] public section
 
 open MeasureTheory ProbabilityTheory Distributions Std.WP
+open MeasureTheory.WP ExpectationBounds
 open scoped ENNReal
 
 /-- Two independent draws are a draw from the product measure. -/
@@ -66,11 +69,26 @@ theorem lintegral_uniformInterval (n : ℕ) (f : ℕ → ℝ≥0∞) :
     Measure.count_apply_finset]
   simp
 
--- ANCHOR: uniformInterval_spec
-/-- The expectation of `Q` under the uniform distribution on `{0, …, n - 1}` is the mean of its
-values. This is the form that the tactic `vcgen` uses. -/
-theorem uniformInterval_spec (n : ℕ) (Q : ℕ → ℝ≥0∞) :
-    Triple (uniformInterval 0 n : Measure ℕ) ((∑ i ∈ Finset.range n, Q i) / n) Q estack⟨⟩ := by
--- ANCHOR_END: uniformInterval_spec
-  constructor
-  rw [Measure.wp_eq_lintegral, lintegral_uniformInterval, ENNReal.div_eq_inv_mul]
+section WP
+
+variable {σ : Type*} [MeasurableSpace σ] {post : σ → ExpectationBounds}
+
+/-- A conjunction of measurable expectation bounds is measurable. -/
+@[fun_prop]
+theorem measurable_meet {f g : σ → ExpectationBounds} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun x ↦ Lean.Order.meet (f x) (g x) := by
+  have h : (fun x ↦ Lean.Order.meet (f x) (g x)) =
+      fun x ↦ between (min (f x).lb (g x).lb) (max (f x).ub (g x).ub) := by
+    ext x <;> simp
+  rw [h]
+  fun_prop
+
+theorem wp_mPure (a : σ) (hpost : Measurable post) (E : EStack⟨⟩) :
+    wp (mPure a : Measure σ) post E = post a :=
+  Measure.wp_dirac a hpost E
+
+theorem wp_ite_mPure (c : Prop) [Decidable c] (a b : σ) (hpost : Measurable post) (E : EStack⟨⟩) :
+    wp (if c then mPure a else mPure b : Measure σ) post E = if c then post a else post b := by
+  split_ifs <;> exact wp_mPure _ hpost E
+
+end WP

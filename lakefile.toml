@@ -8,12 +8,12 @@ autoImplicit = false
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
 
-# The examples use the tactics `rdo_measurable`, `rdo_subprob` and `rdo_prob`, which are in
-# https://github.com/LeanMachineLearning/RandomDo/pull/69. Change `rev` to "main" once it is merged.
+# The examples use the expectation bounds (`exactly`, `atMost`, `atLeast`) of
+# https://github.com/LeanMachineLearning/RandomDo/pull/71. Change `rev` to "main" once it is merged.
 [[require]]
 name = "RandomDo"
 git = "https://github.com/LeanMachineLearning/RandomDo"
-rev = "a2fc9567c4586e295948346d30c1ac39aa56a5f3"
+rev = "9059f2dd1a7f0503058e0125d39fbc751df241da"
 
 # Used by the website, which extracts the highlighted code of the examples.
 [[require]]

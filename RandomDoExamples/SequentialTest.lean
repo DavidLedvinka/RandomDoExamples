@@ -7,6 +7,8 @@ module
 
 public import RandomDoExamples.ForRandomDo
 
+import Lean.Elab.Tactic.VCGen
+
 /-!
 # A sequential test that may never stop
 
@@ -21,8 +23,14 @@ its measure is the probability that it rejects, and it is at most `α`.
 
 ## Main statements
 
+* `seqTest_spec`: the specification behind the next statement, proved with the tactic `vcgen` from
+  the invariant of the loop.
 * `seqTest_apply_univ_le`: under the null hypothesis, the test rejects with probability at most `α`.
 * `gaussianTest_apply_univ_le`: the same for the Gaussian test.
+
+## Implementation notes
+
+The tactic `vcgen` is experimental in Lean, hence the option `experimental.vcgen`.
 
 ## References
 
@@ -34,7 +42,10 @@ its measure is the probability that it rejects, and it is at most `α`.
 @[expose] public section
 
 open MeasureTheory ProbabilityTheory Distributions Scalar Std.WP
+open MeasureTheory.WP ExpectationBounds
 open scoped ENNReal
+
+set_option experimental.vcgen true
 
 section Program
 
@@ -64,6 +75,43 @@ def gaussianTest [MeasurableSpaceLoop m] [One V] [HasGaussian m R V R] (μ δ α
 
 end Program
 
+-- ANCHOR: seqTest_spec
+/-- The test rejects with probability at most `α`. The invariant of the loop is an upper bound on
+the probability of rejection: `1` once the test has rejected, and `α * E` before. -/
+theorem seqTest_spec (μ : Measure ℝ) [IsProbabilityMeasure μ] {eValue : ℝ → ℝ}
+    (he : Measurable eValue) (h0 : ∀ x, 0 ≤ eValue x)
+    (hμ : ∫⁻ x, ENNReal.ofReal (eValue x) ∂μ ≤ 1) (α : ℝ) :
+    ⦃ atMost (ENNReal.ofReal α) ⦄ seqTest μ eValue α ⦃ fun _ ↦ exactly 1 ⦄ := by
+  unfold seqTest
+  vcgen invariants
+  · fun rejected (_, E, _) ↦ atMost (if rejected then 1 else ENNReal.ofReal (α * E))
+-- ANCHOR_END: seqTest_spec
+  case vc1 => simp
+  case vc4 =>
+    -- The code after an infinite loop is never reached; here its value has mass `1`.
+    refine ⟨by simp, ?_⟩
+    rw [lintegral_one]
+    exact (prob_le_one : (mPure default : Measure ℕ) Set.univ ≤ 1)
+  case vc8 => simp
+  case vc9 _ E n =>
+    -- `α * E` is a supermartingale, and it is at least `1` when the test rejects.
+    refine ⟨by simp, ?_⟩
+    simp (disch := exact measurable_fun_forInStep (by fun_prop) (by fun_prop)) only
+      [binderNameHint, wp_ite_mPure]
+    calc _ ≤ ∫⁻ x, ENNReal.ofReal (α * E) * ENNReal.ofReal (eValue x) ∂μ :=
+          lintegral_mono fun x ↦ by
+            rw [← ENNReal.ofReal_mul' (h0 x), mul_assoc]
+            split_ifs with h
+            · simpa using h
+            · simp
+      _ = ENNReal.ofReal (α * E) * ∫⁻ x, ENNReal.ofReal (eValue x) ∂μ :=
+          lintegral_const_mul _ (by fun_prop)
+      _ ≤ ENNReal.ofReal (α * E) := by grw [hμ, mul_one]
+  all_goals first
+    | simp; done
+    | fun_prop
+    | rdo_measurable
+
 -- ANCHOR: seqTest_apply_univ_le
 /-- **Type I error**: if the data follow a law `μ` under which the e-value has expectation at most
 `1`, then the test rejects with probability at most `α`, however long it runs. -/
@@ -72,44 +120,7 @@ theorem seqTest_apply_univ_le (μ : Measure ℝ) [IsProbabilityMeasure μ] {eVal
     (hμ : ∫⁻ x, ENNReal.ofReal (eValue x) ∂μ ≤ 1) (α : ℝ) :
     seqTest μ eValue α Set.univ ≤ ENNReal.ofReal α := by
 -- ANCHOR_END: seqTest_apply_univ_le
-  -- The body of the loop, from the state `(early return, E, n)`.
-  let body (s : Option ℕ × ℝ × ℕ) (x : ℝ) : Measure (ForInStep (Option ℕ × ℝ × ℕ)) :=
-    if 1 ≤ α * (s.2.1 * eValue x) then
-      Measure.dirac (.done (some (s.2.2 + 1), s.2.1 * eValue x, s.2.2 + 1))
-    else Measure.dirac (.yield (none, s.2.1 * eValue x, s.2.2 + 1))
-  have hbody : Measurable fun p : (Option ℕ × ℝ × ℕ) × ℝ ↦ body p.1 p.2 :=
-    .ite (measurableSet_le (by fun_prop) (by fun_prop)) (by fun_prop) (by fun_prop)
-  have hround : Measurable fun s ↦ μ.bind (body s) := Measurable.measurable_bind_left hbody
-  -- The probability that the test rejects is the mass of the loop.
-  have hmass : seqTest μ eValue α Set.univ ≤
-      Measure.loop (fun s ↦ μ.bind (body s)) (none, 1, 0) Set.univ := by
-    unfold seqTest
-    dsimp only [mBind_def, mPure_def, Measure.mForIn_eq_loop]
-    rw [Measure.bind_apply .univ (by fun_prop), ← lintegral_one]
-    refine lintegral_mono fun s ↦ ?_
-    rcases s with ⟨_ | n, s⟩
-    · -- The code after an infinite loop is never reached; here its value has mass `1`.
-      exact (prob_le_one : (mPure default : Measure ℕ) Set.univ ≤ 1)
-    · simp [Break.runK]
-  -- `α * E` is a supermartingale, and it is at least `1` when the test rejects.
-  refine hmass.trans ?_
-  have key := Measure.wp_loop_le (fun s : Option ℕ × ℝ × ℕ ↦ ENNReal.ofReal (α * s.2.1))
-    (fun _ ↦ 1) estack⟨⟩ hround measurable_const ?_ (none, 1, 0)
-  · simpa [Measure.wp_eq_lintegral] using key
-  rintro ⟨o, E, n⟩
-  have hbody' : Measurable (body (o, E, n)) := hbody.comp measurable_prodMk_left
-  rw [Measure.wp_eq_lintegral, Measure.lintegral_bind hbody'.aemeasurable
-    (measurable_fun_forInStep (by fun_prop) (by fun_prop)).aemeasurable]
-  calc _ ≤ ∫⁻ x, ENNReal.ofReal (α * E) * ENNReal.ofReal (eValue x) ∂μ :=
-        lintegral_mono fun x ↦ by
-          dsimp only [body]
-          rw [← ENNReal.ofReal_mul' (h0 x), mul_assoc]
-          split_ifs with h <;>
-            rw [lintegral_dirac' _ (measurable_fun_forInStep (by fun_prop) (by fun_prop))]
-          · simpa using h
-    _ = ENNReal.ofReal (α * E) * ∫⁻ x, ENNReal.ofReal (eValue x) ∂μ :=
-        lintegral_const_mul _ (by fun_prop)
-    _ ≤ ENNReal.ofReal (α * E) := by grw [hμ, mul_one]
+  simpa using seqTest_spec μ he h0 hμ α
 
 -- ANCHOR: gaussianTest_apply_univ_le
 /-- **Type I error of the Gaussian test**: if the mean is `0`, the test rejects with probability at

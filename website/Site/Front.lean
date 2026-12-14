@@ -53,11 +53,10 @@ Each page ends with a short note on a feature of RandomDo.
 * *Imperative notation.* Programs have mutable variables, `for`, `while` and `repeat` loops, and early `return`. See what they become in [reservoir sampling](reservoir/#feature).
 * *Loops that may never end.* Every loop has a meaning in `Measure`, without a termination proof, and the mass of a program is the probability that it returns. See [rejection sampling](rejection/#feature) and [gambler’s ruin](gamblers-ruin/#feature).
 * *Tactics.* `rdo_measurable`, `rdo_prob` and `rdo_subprob` walk through a program to prove that it depends measurably on its argument, that its mass is 1, or that it is at most 1. See [Metropolis–Hastings](metropolis-hastings/#feature) and [ε-greedy](epsilon-greedy/#feature).
-* *Rules for loops.* A function that does not increase on average in a round bounds an expectation at the end of the loop. See the [sequential test](sequential-test/#feature).
-* *Invariants.* An invariant can be written in the program, and the tactic `vcgen` reads it to generate what remains to prove. See [reservoir sampling](reservoir/#vcgen).
+* *Specifications.* The tactic `vcgen` computes or bounds the expectation of a function of the output, from the invariants of the loops. See it prove an exact value for [reservoir sampling](reservoir/#vcgen), an upper bound for the [sequential test](sequential-test/#feature), and a lower bound for [ε-greedy](epsilon-greedy/).
 * *Mathlib.* Programs are measures of Mathlib, and its distributions, kernels and theorems apply to them. See the [Gaussian mechanism](gaussian-mechanism/#feature).
 
-The examples do not show everything. For instance, RandomDo also has `decreasing` clauses, with which `vcgen` proves that a loop ends, state monads, and lifts between monads.
+The examples do not show everything. For instance, invariants can also be written in the programs, with `decreasing` clauses to prove that loops end. RandomDo also has state monads, and lifts between monads.
 
 # The algorithms
 

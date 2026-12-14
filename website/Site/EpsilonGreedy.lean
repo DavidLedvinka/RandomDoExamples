@@ -76,7 +76,20 @@ theorem le_lintegral_regret_epsGreedy {K : ℕ} (reward : ℕ → Measure ℝ)
 
 # How the proof goes
 
-In each round, the arm $`i` is drawn by the exploration with probability $`\varepsilon / K`, whatever the state of the algorithm. The expected number of pulls of $`i` at the end is then at least its current number of pulls plus $`\varepsilon / K` for each remaining round, by induction on the rounds.
+In each round, the arm $`i` is drawn by the exploration with probability $`\varepsilon / K`, whatever the state of the algorithm. The expected number of pulls of $`i` at the end is then at least its current number of pulls plus $`\varepsilon / K` for each remaining round. In Lean, this lower bound is the invariant that the tactic `vcgen` uses:
+
+```anchor epsGreedy_spec
+/-- The expected number of pulls of the arm `i` is at least `T * ε / K`. The invariant of the loop
+is a lower bound on this number: the current one, plus `ε / K` for each remaining round. -/
+theorem epsGreedy_spec {K : ℕ} (reward : ℕ → Measure ℝ)
+    [∀ i, IsProbabilityMeasure (reward i)] {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (T : ℕ) {i : ℕ}
+    (hi : i < K) :
+    ⦃ atLeast (T * ENNReal.ofReal (ε / K)) ⦄ epsGreedy (m := Measure) K reward ε T
+      ⦃ fun pulls ↦ exactly (pulls i) ⦄ := by
+  unfold epsGreedy
+  vcgen invariants
+  · fun _ rest (pulls, _) ↦ atLeast (pulls i + rest.length * ENNReal.ofReal (ε / K))
+```
 
 # Feature: tactics for whole programs
 
