@@ -1,0 +1,66 @@
+import VersoBlog
+
+open Verso Genre Blog
+open Verso.Code.External
+
+set_option verso.exampleProject ".."
+set_option verso.exampleModule "RandomDoExamples.FairCoin"
+
+#doc (Page) "Random programs, with proofs" =>
+
+[RandomDo](https://github.com/LeanMachineLearning/RandomDo) is a Lean library for random programs. They are written in `rdo` notation, which looks like ordinary imperative code. This site shows classic randomized algorithms written with it.
+
+Each program is written once, and can be read in two ways.
+
+* In the monad `Measure`, with real numbers, the program *is* a probability distribution. We prove theorems about it in [Lean](https://lean-lang.org).
+* In the monad `VariatesIO`, with floating-point numbers, it draws pseudorandom numbers. We run it.
+
+# An example
+
+Here is von Neumann’s way to draw a fair coin from a biased one:
+
+```anchor fairCoin
+/-- Flip a coin of bias `p` twice, until the two flips differ, and return the first one. -/
+def fairCoin [MeasurableSpaceLoop m] [HasBernoulli m R] (p : R) : m Bool := rdo
+  repeat rdo
+    let x ← bernoulli (m := m) p
+    let y ← bernoulli (m := m) p
+    if x != y then return x
+```
+
+Read in `Measure`, it is exactly a fair coin:
+
+:::htmlDiv (class := "theorem")
+```anchorTerm fairCoin_eq_bernoulli
+theorem fairCoin_eq_bernoulli {p : ℝ} (h0 : 0 < p) (h1 : p < 1) :
+    fairCoin (m := Measure) p = bernoulli (1 / 2 : ℝ)
+```
+:::
+
+And when it runs, it looks like one:
+
+::::html figure (class := "chart") («data-chart» := "fairCoin")
+:::html figcaption
+20,000 runs for each value of the bias.
+:::
+::::
+
+# The algorithms
+
+::::htmlDiv (class := "examples")
+* [Rejection sampling](rejection/): A loop that rejects is conditioning.
+* [Von Neumann’s fair coin](fair-coin/): A fair coin from any biased coin.
+* [Marsaglia’s polar method](polar-method/): Two independent Gaussians from uniform points of a square.
+* [Reservoir sampling](reservoir/): A uniform element of a stream of unknown length.
+* [Gambler’s ruin](gamblers-ruin/): The exact probability that a loop terminates.
+* [A sequential test that may never stop](sequential-test/): A bound on false alarms, however long the test runs.
+* [Metropolis–Hastings](metropolis-hastings/): Detailed balance and stationarity.
+* [The ε-greedy bandit algorithm](epsilon-greedy/): Constant exploration costs a linear regret.
+* [The Gaussian mechanism](gaussian-mechanism/): Differential privacy of a noisy sum.
+::::
+
+# What is checked
+
+Lean checks all the proofs, with no axioms other than the three standard ones. The code and the statements on this site are checked against the sources when the site is built.
+
+The theorems are about exact real numbers and perfect randomness. The simulations use floating-point numbers and the pseudorandom generator PCG-64, through the library [Variates](https://github.com/LeanMachineLearning/Variates). The theorems do not cover these approximations.

@@ -1,0 +1,231 @@
+/-
+Copyright (c) 2026 Rémy Degenne. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Rémy Degenne
+-/
+module
+
+public import RandomDoExamples.ForRandomDo
+
+/-!
+# The ε-greedy bandit algorithm
+
+At each round, the algorithm pulls an arm chosen uniformly with probability `ε`, and the arm with
+the best empirical mean otherwise. With a constant `ε` it never stops exploring: it pulls each arm a
+linear number of times, so its regret is linear.
+
+## Main definitions
+
+* `greedyArm`: the arm with the best empirical mean.
+* `epsGreedy`: the program, which returns the number of pulls of each arm.
+
+## Main statements
+
+* `le_lintegral_epsGreedy`: each arm is pulled at least `T * ε / K` times on average.
+* `le_lintegral_regret_epsGreedy`: the expected regret is at least `T * ε / K * ∑ i, Δ i`.
+-/
+
+@[expose] public section
+
+open MeasureTheory ProbabilityTheory Distributions
+open scoped ENNReal
+
+section Program
+
+variable {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMonad m] {R : Type}
+  [ScalarArith R] [LT R] [DecidableLT R]
+
+-- ANCHOR: greedyArm
+/-- The first arm, among the arms `0, …, K - 1`, whose value is the largest. -/
+def greedyArm : ℕ → (ℕ → R) → ℕ
+  | 0, _ => 0
+  | k + 1, value =>
+    let best := greedyArm k value
+    if value best < value k then k else best
+-- ANCHOR_END: greedyArm
+
+-- ANCHOR: epsGreedy
+/-- Play `T` rounds of a bandit with `K` arms, where `reward i` draws a reward of the arm `i`.
+Return the number of pulls of each arm. -/
+def epsGreedy [HasBernoulli m R] [HasUniformInterval m ℕ] (K : ℕ) (reward : ℕ → m R) (ε : R)
+    (T : ℕ) : m (ℕ → ℕ) := rdo
+  let mut pulls : ℕ → ℕ := fun _ ↦ 0
+  let mut mean : ℕ → R := fun _ ↦ 0
+  for _ in List.range T rdo
+    let explore ← bernoulli (m := m) ε
+    let arm ← if explore then uniformInterval (m := m) 0 K else mPure (greedyArm K mean)
+    let x ← reward arm
+    let n := pulls arm + 1
+    let average := mean arm + (x - mean arm) / n
+    pulls := Function.update pulls arm n
+    mean := Function.update mean arm average
+  return pulls
+-- ANCHOR_END: epsGreedy
+
+end Program
+
+namespace EpsilonGreedy
+
+@[fun_prop]
+lemma measurable_greedyArm (K : ℕ) : Measurable (greedyArm (R := ℝ) K) := by
+  induction K with
+  | zero => exact measurable_const
+  | succ k ih =>
+    have h : Measurable fun value : ℕ → ℝ ↦ value (greedyArm k value) :=
+      measurable_bind_of_countable (F := fun i value ↦ value i) (fun i ↦ measurable_pi_apply i) ih
+    exact .ite (measurableSet_lt h (by fun_prop)) measurable_const ih
+
+@[fun_prop]
+lemma measurable_update_const {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+    {f : α → ℕ → β} {x : α → β} (hf : Measurable f) (hx : Measurable x) (i : ℕ) :
+    Measurable fun a ↦ Function.update (f a) i (x a) :=
+  measurable_update'.comp (hf.prodMk hx)
+
+/-- The end of a round, once the arm is chosen: draw its reward and update the state
+`(pulls, mean)`. -/
+noncomputable def pull (reward : ℕ → Measure ℝ) (s : (ℕ → ℕ) × (ℕ → ℝ)) (arm : ℕ) :
+    Measure (ForInStep ((ℕ → ℕ) × (ℕ → ℝ))) := rdo
+  let x ← reward arm
+  let n := s.1 arm + 1
+  let average := s.2 arm + (x - s.2 arm) / n
+  mPure (.yield (Function.update s.1 arm n, Function.update s.2 arm average))
+
+/-- One round of the program, from the state `(pulls, mean)`. -/
+noncomputable def playRound (K : ℕ) (reward : ℕ → Measure ℝ) (ε : ℝ) (s : (ℕ → ℕ) × (ℕ → ℝ)) :
+    Measure (ForInStep ((ℕ → ℕ) × (ℕ → ℝ))) := rdo
+  let explore ← bernoulli (m := Measure) ε
+  let arm ← if explore then uniformInterval (m := Measure) 0 K else mPure (greedyArm K s.2)
+  pull reward s arm
+
+variable {K : ℕ} {reward : ℕ → Measure ℝ} [∀ i, IsProbabilityMeasure (reward i)] {ε : ℝ}
+
+@[fun_prop]
+lemma measurable_pull : Measurable fun p : ((ℕ → ℕ) × (ℕ → ℝ)) × ℕ ↦ pull reward p.1 p.2 := by
+  refine measurable_from_prod_countable_left fun arm ↦ ?_
+  unfold pull
+  rdo_measurable
+
+lemma measurable_playRound : Measurable (playRound K reward ε) := by
+  unfold playRound
+  rdo_measurable
+
+omit [∀ i, IsProbabilityMeasure (reward i)] in
+lemma playRound_eq_bind (s : (ℕ → ℕ) × (ℕ → ℝ)) :
+    playRound K reward ε s = (bernoulli ε : Measure Bool).bind fun explore ↦
+      if explore then (uniformInterval 0 K : Measure ℕ).bind (pull reward s)
+        else (Measure.dirac (greedyArm K s.2)).bind (pull reward s) := rfl
+
+variable {i : ℕ} {c : ℝ≥0∞} {s : (ℕ → ℕ) × (ℕ → ℝ)}
+  {g : ForInStep ((ℕ → ℕ) × (ℕ → ℝ)) → ℝ≥0∞}
+
+lemma le_lintegral_pull (hg : Measurable g) (hgc : ∀ s', s'.1 i + c ≤ g (.yield s')) (arm : ℕ) :
+    s.1 i + c + (if arm = i then 1 else 0) ≤ ∫⁻ t, g t ∂pull reward s arm := by
+  simp only [pull, mBind_def, mPure_def]
+  rw [Measure.lintegral_bind (by fun_prop) hg.aemeasurable]
+  simp_rw [lintegral_dirac' _ hg]
+  calc _ = ∫⁻ _, (s.1 i + c + (if arm = i then 1 else 0)) ∂reward arm := by simp
+    _ ≤ _ := lintegral_mono fun x ↦ (le_of_eq ?_).trans (hgc _)
+  rcases eq_or_ne arm i with rfl | h
+  · simp only [Function.update_self, ite_true]
+    push_cast
+    ring
+  · simp [h, Function.update_of_ne h.symm]
+
+/-- Exploration: a uniform arm is `i` with probability `1 / K`. -/
+lemma le_lintegral_explore (hi : i < K) (hg : Measurable g)
+    (hgc : ∀ s', s'.1 i + c ≤ g (.yield s')) :
+    s.1 i + c + (K : ℝ≥0∞)⁻¹ ≤
+      ∫⁻ t, g t ∂(uniformInterval 0 K : Measure ℕ).bind (pull reward s) := by
+  have hK : (K : ℝ≥0∞) ≠ 0 := by simp; lia
+  rw [Measure.lintegral_bind (Measurable.of_discrete).aemeasurable hg.aemeasurable,
+    lintegral_uniformInterval]
+  calc _ = (K : ℝ≥0∞)⁻¹ * ∑ arm ∈ Finset.range K, (s.1 i + c + (if arm = i then 1 else 0)) := by
+        rw [Finset.sum_add_distrib, Finset.sum_ite_eq', ite_eq_left (Finset.mem_range.2 hi),
+          Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_add, ← mul_assoc,
+          ENNReal.inv_mul_cancel hK (by simp), one_mul, mul_one]
+    _ ≤ _ := by gcongr with arm; exact le_lintegral_pull hg hgc arm
+
+/-- One round pulls each arm with probability at least `ε / K`. -/
+lemma le_lintegral_playRound (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (hi : i < K) (hg : Measurable g)
+    (hgc : ∀ s', s'.1 i + c ≤ g (.yield s')) :
+    s.1 i + c + ENNReal.ofReal (ε / K) ≤ ∫⁻ t, g t ∂playRound K reward ε s := by
+  rw [playRound_eq_bind, Measure.lintegral_bind (Measurable.of_discrete).aemeasurable
+    hg.aemeasurable, lintegral_bernoulli h0 h1]
+  simp only [ite_true, Bool.false_eq_true, ite_false]
+  rw [Measure.dirac_bind .of_discrete]
+  calc _ = ENNReal.ofReal ε * (s.1 i + c + (K : ℝ≥0∞)⁻¹) +
+        ENNReal.ofReal (1 - ε) * (s.1 i + c) := by
+        have h : ENNReal.ofReal ε + ENNReal.ofReal (1 - ε) = 1 := by
+          rw [← ENNReal.ofReal_add h0 (by linarith)]
+          simp
+        rw [ENNReal.ofReal_div_of_pos (by exact_mod_cast (by lia : 0 < K)), ENNReal.ofReal_natCast,
+          div_eq_mul_inv]
+        calc _ = (ENNReal.ofReal ε + ENNReal.ofReal (1 - ε)) * (s.1 i + c) +
+              ENNReal.ofReal ε * (K : ℝ≥0∞)⁻¹ := by rw [h, one_mul]
+          _ = _ := by ring
+    _ ≤ _ := by
+        gcongr
+        · exact le_lintegral_explore hi hg hgc
+        · exact le_self_add.trans (le_lintegral_pull hg hgc _)
+
+end EpsilonGreedy
+
+open EpsilonGreedy
+
+-- ANCHOR: le_lintegral_epsGreedy
+/-- **Linear exploration**: whatever the rewards, each arm is pulled at least `T * ε / K` times on
+average in `T` rounds. -/
+theorem le_lintegral_epsGreedy {K : ℕ} (reward : ℕ → Measure ℝ)
+    [∀ i, IsProbabilityMeasure (reward i)] {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (T : ℕ) {i : ℕ}
+    (hi : i < K) :
+    T * ENNReal.ofReal (ε / K) ≤ ∫⁻ pulls, pulls i ∂epsGreedy (m := Measure) K reward ε T := by
+-- ANCHOR_END: le_lintegral_epsGreedy
+  -- The loop over a list `l`, whose body ignores the elements of `l`.
+  let loop (l : List ℕ) (s : (ℕ → ℕ) × (ℕ → ℝ)) : Measure ((ℕ → ℕ) × (ℕ → ℝ)) :=
+    mForIn (m := Measure) l s fun _ ↦ playRound K reward ε
+  have hloop (l : List ℕ) : Measurable (loop l) := by
+    refine measurable_id.forInList (f := fun _ _ ↦ playRound K reward ε)
+      (fun _ _ ↦ measurable_playRound.comp measurable_snd) fun _ _ _ s ↦ ?_
+    have : playRound K reward ε s Set.univ ≤ 1 := by
+      unfold playRound
+      rdo_subprob
+    exact ne_top_of_le_ne_top ENNReal.one_ne_top this
+  have key (l : List ℕ) (s : (ℕ → ℕ) × (ℕ → ℝ)) :
+      s.1 i + l.length * ENNReal.ofReal (ε / K) ≤ ∫⁻ s', s'.1 i ∂loop l s := by
+    induction l generalizing s with
+    | nil =>
+      simp only [loop, List.mForIn_nil, mPure_def]
+      rw [lintegral_dirac' _ (by fun_prop)]
+      simp
+    | cons j l ih =>
+      have hint : Measurable fun μ : Measure ((ℕ → ℕ) × (ℕ → ℝ)) ↦ ∫⁻ s', (s'.1 i : ℝ≥0∞) ∂μ :=
+        Measure.measurable_lintegral (by fun_prop)
+      dsimp only [loop] at ih hloop ⊢
+      rw [List.mForIn_cons, mBind_def, Measure.lintegral_bind
+        (measurable_fun_forInStep (by fun_prop) (hloop l)).aemeasurable (by fun_prop)]
+      refine (le_of_eq ?_).trans (le_lintegral_playRound h0 h1 hi
+        (c := l.length * ENNReal.ofReal (ε / K)) ?_ fun s' ↦ ih s')
+      · simp only [List.length_cons]
+        push_cast
+        ring
+      · exact measurable_fun_forInStep (hint.comp (by fun_prop)) (hint.comp (hloop l))
+  have hunfold : epsGreedy (m := Measure) K reward ε T =
+      (loop (List.range T) (fun _ ↦ 0, fun _ ↦ 0)).bind fun s ↦ Measure.dirac s.1 := rfl
+  rw [hunfold, Measure.bind_dirac_eq_map _ measurable_fst,
+    lintegral_map (by fun_prop) (by fun_prop)]
+  simpa using key (List.range T) (fun _ ↦ 0, fun _ ↦ 0)
+
+-- ANCHOR: le_lintegral_regret_epsGreedy
+/-- **Linear regret**: if pulling the arm `i` costs `Δ i`, the expected regret of `T` rounds is at
+least `T * (ε / K) * ∑ i, Δ i`. -/
+theorem le_lintegral_regret_epsGreedy {K : ℕ} (reward : ℕ → Measure ℝ)
+    [∀ i, IsProbabilityMeasure (reward i)] {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (T : ℕ)
+    (Δ : ℕ → ℝ≥0∞) :
+    T * ENNReal.ofReal (ε / K) * ∑ i ∈ Finset.range K, Δ i ≤
+      ∫⁻ pulls, ∑ i ∈ Finset.range K, Δ i * pulls i ∂epsGreedy (m := Measure) K reward ε T := by
+-- ANCHOR_END: le_lintegral_regret_epsGreedy
+  rw [lintegral_finsetSum _ (by fun_prop), Finset.mul_sum]
+  refine Finset.sum_le_sum fun i hi ↦ ?_
+  rw [lintegral_const_mul _ (by fun_prop), mul_comm]
+  gcongr
+  exact le_lintegral_epsGreedy reward h0 h1 T (Finset.mem_range.1 hi)

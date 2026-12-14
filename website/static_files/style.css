@@ -1,0 +1,177 @@
+/* The colors and the fonts follow leanmachinelearning.org. */
+:root {
+  color-scheme: light;
+  --primary: #d65d5d;
+  --primary-dark: #b23f3f;
+  --background: #fef9f9;
+  --surface: #ffffff;
+  --border: #f0dfdf;
+  --text: #2a2a2a;
+  --text-muted: #5d6675;
+  --code-background: #fbf6f6;
+  --grid: #ececec;
+  /* Charts: simulation, theorem, second simulation. */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --sans: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "Fira Code", "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font: 17px/1.65 var(--sans);
+  color: var(--text);
+  background: var(--background);
+}
+a { color: var(--primary-dark); text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 2rem;
+  padding: 1.1rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+}
+.logo { font-size: 1.2rem; font-weight: 700; color: var(--primary-dark); text-decoration: none; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; margin-left: auto; }
+.site-header nav a { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; }
+.site-header nav a:hover { color: var(--primary-dark); }
+
+.layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 50rem);
+  gap: 3rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 5rem;
+}
+.sidebar { position: sticky; top: 1.5rem; align-self: start; font-size: 0.92rem; line-height: 1.4; }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar a {
+  display: block;
+  padding: 0.4rem 0.8rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  border-left: 2px solid var(--border);
+}
+.sidebar a:hover { color: var(--primary-dark); }
+.sidebar a[aria-current] { color: var(--text); font-weight: 600; border-left-color: var(--primary); }
+
+main { min-width: 0; }
+h1 { margin: 0 0 1.2rem; font-size: 2.1rem; line-height: 1.2; text-wrap: balance; }
+h2, h3 { margin: 2.6rem 0 0.8rem; font-size: 1.3rem; line-height: 1.3; }
+p { margin: 0 0 1rem; }
+main ul { margin: 0 0 1rem; padding-left: 1.3rem; }
+main li { margin: 0.35rem 0; }
+main li p { margin: 0; }
+
+/* The variables of Verso are declared in `:root` too, so these need a more specific selector. */
+html:root {
+  --verso-code-font-family: var(--mono);
+  --verso-code-keyword-color: var(--primary-dark);
+  --verso-tooltip-bg-color: #ffffff;
+  --verso-tooltip-border-color: #d8cccc;
+}
+code { font-family: var(--mono); font-size: 0.88em; }
+main .doc-comment { color: var(--text-muted); }
+main code.hl.lean.block, main pre {
+  display: block;
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+  font-size: 0.77rem;
+  line-height: 1.65;
+  background: var(--code-background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.theorem { margin: 0 0 1.2rem; }
+main .theorem code.hl.lean.block {
+  margin: 0;
+  background: var(--surface);
+  border-left: 4px solid var(--series-2);
+}
+.katex-display { overflow-x: auto; overflow-y: hidden; }
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-top: 3rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--border);
+}
+.pager p { margin: 0; }
+
+/* Charts */
+figure.chart {
+  margin: 0 0 1.4rem;
+  padding: 1.1rem 1.1rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+figcaption { margin-top: 0.6rem; font-size: 0.88rem; line-height: 1.5; color: var(--text-muted); }
+figcaption p { margin: 0; }
+.plot + .plot { margin-top: 1.2rem; }
+.plot.square { max-width: 26rem; margin: 0 auto; }
+.plot-title { margin-bottom: 0.2rem; font-size: 0.9rem; font-weight: 600; }
+.plot-frame { position: relative; }
+.plot-frame svg { display: block; touch-action: pan-y; margin: 0 auto; }
+.y-label { margin-bottom: 0.1rem; font-size: 0.82rem; color: var(--text-muted); }
+.plot text { font-family: var(--sans); fill: var(--text-muted); }
+.tick { font-size: 12px; font-variant-numeric: tabular-nums; }
+.axis-label { font-size: 13px; }
+.reference-label { font-size: 12.5px; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: #c9c9c9; stroke-width: 1; }
+.reference { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.mark.active { opacity: 0.75; }
+.crosshair { stroke: #a9a9a9; stroke-width: 1; pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; margin-bottom: 0.4rem; font-size: 0.88rem; }
+.legend-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+.key { flex: none; width: 16px; height: 3px; border-radius: 2px; background: var(--key); }
+.key-bars { width: 11px; height: 11px; }
+.key-dots { width: 10px; height: 10px; border-radius: 50%; }
+.plot-tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.1);
+}
+.tooltip-heading { color: var(--text-muted); }
+.tooltip-row { display: flex; align-items: center; gap: 0.45rem; }
+.tooltip-row span:last-child { color: var(--text-muted); }
+.tooltip-key { width: 12px; height: 3px; border-radius: 2px; }
+.plot-data { margin-top: 0.3rem; font-size: 0.85rem; }
+.plot-data summary { color: var(--text-muted); cursor: pointer; width: max-content; }
+.table-wrapper { max-height: 18rem; overflow: auto; margin-top: 0.4rem; }
+.plot-data table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plot-data th, .plot-data td { padding: 0.2rem 0.9rem 0.2rem 0; text-align: right; }
+.plot-data th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+.plot-data td { border-top: 1px solid var(--grid); }
+
+@media (max-width: 860px) {
+  .layout { display: block; padding-top: 1.2rem; }
+  .sidebar { position: static; margin-bottom: 1.8rem; }
+  .sidebar ul { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.5rem; }
+  .sidebar a { white-space: nowrap; border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.8rem; background: var(--surface); }
+  .sidebar a[aria-current] { border-color: var(--primary); }
+  h1 { font-size: 1.7rem; }
+  figure.chart { padding: 0.8rem; }
+}

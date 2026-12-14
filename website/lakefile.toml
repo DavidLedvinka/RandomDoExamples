@@ -1,0 +1,16 @@
+name = "website"
+defaultTargets = ["generate-site"]
+
+# The site shows code of the parent project, which it checks against the sources: see
+# `verso.exampleProject` in the pages.
+[[require]]
+name = "verso"
+git = "https://github.com/leanprover/verso"
+rev = "v4.37.0-rc1"
+
+[[lean_lib]]
+name = "Site"
+
+[[lean_exe]]
+name = "generate-site"
+root = "Main"
