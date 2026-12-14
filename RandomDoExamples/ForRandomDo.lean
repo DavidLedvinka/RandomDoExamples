@@ -18,11 +18,12 @@ These lemmas are about `Measure` and the distributions of `RandomDo`, rather tha
   measure.
 * `lintegral_bernoulli`, `lintegral_uniformInterval`: integration against the distributions
   `bernoulli p` and `uniformInterval 0 n` on `Measure`.
+* `uniformInterval_spec`: the specification of `uniformInterval 0 n` for the tactic `vcgen`.
 -/
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory Distributions
+open MeasureTheory ProbabilityTheory Distributions Std.WP
 open scoped ENNReal
 
 /-- Two independent draws are a draw from the product measure. -/
@@ -64,3 +65,12 @@ theorem lintegral_uniformInterval (n : ℕ) (f : ℕ → ℝ≥0∞) :
   rw [ProbabilityTheory.cond, lintegral_smul_measure, hset, lintegral_finset,
     Measure.count_apply_finset]
   simp
+
+-- ANCHOR: uniformInterval_spec
+/-- The expectation of `Q` under the uniform distribution on `{0, …, n - 1}` is the mean of its
+values. This is the form that the tactic `vcgen` uses. -/
+theorem uniformInterval_spec (n : ℕ) (Q : ℕ → ℝ≥0∞) :
+    Triple (uniformInterval 0 n : Measure ℕ) ((∑ i ∈ Finset.range n, Q i) / n) Q estack⟨⟩ := by
+-- ANCHOR_END: uniformInterval_spec
+  constructor
+  rw [Measure.wp_eq_lintegral, lintegral_uniformInterval, ENNReal.div_eq_inv_mul]
