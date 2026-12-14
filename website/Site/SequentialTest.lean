@@ -77,6 +77,16 @@ theorem gaussianTest_apply_univ_le (δ α : ℝ) :
 
 Let $`E` be the product of the e-values. The quantity $`\alpha E` is a supermartingale: on average, it does not increase in a round. It starts at $`\alpha`, and is at least 1 when the test rejects. The rule `wp_loop_le` of RandomDo turns such a quantity into a bound on the loop, whether or not the loop ends. What remains is to check one round.
 
+# Feature: a rule for loops
+
+:::::html div (id := "feature")
+The *weakest preexpectation* of a program, for a function $`Q \ge 0` of its output, is the expectation of $`Q`. RandomDo has rules to bound it, and `wp_loop_le` is the one for loops. It asks for a function $`V \ge 0` of the state such that one round from any state $`s` satisfies
+
+$$`\mathbb{E}\left[Q(\text{output}) \, \mathbf{1}_{\text{the loop ends}} + V(\text{next state}) \, \mathbf{1}_{\text{the loop goes on}}\right] \le V(s).`
+
+Then the expectation of $`Q` at the end of the loop, over the runs that end, is at most $`V(s)` from the state $`s`. Here $`Q = 1` and $`V = \alpha E`, which bounds the probability that the loop ends.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/SequentialTest.lean)
 

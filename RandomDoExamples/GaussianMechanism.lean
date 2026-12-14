@@ -61,12 +61,16 @@ def Neighbors {R : Type} (xs ys : List R) : Prop :=
 
 namespace GaussianMechanism
 
+-- ANCHOR: clippedSum
 /-- The sum of the clipped values. -/
 noncomputable def clippedSum (xs : List ℝ) : ℝ := (xs.map fun x ↦ min 1 (max 0 x)).sum
+-- ANCHOR_END: clippedSum
 
-/-- The program adds noise to the sum of the clipped values. -/
+-- ANCHOR: noisySum_eq_gaussianReal
+/-- The law of the output is a Gaussian, centered at the sum of the clipped values. -/
 lemma noisySum_eq_gaussianReal (v : ℝ≥0) (xs : List ℝ) :
     noisySum (m := Measure) v xs = gaussianReal (clippedSum xs) v := by
+-- ANCHOR_END: noisySum_eq_gaussianReal
   let loop (xs : List ℝ) (a : ℝ) : Measure ℝ :=
     mForIn xs a fun x total ↦ mPure (.yield (total + min 1 (max 0 x)))
   have hmeas (xs : List ℝ) : Measurable (loop xs) := by

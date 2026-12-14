@@ -23,6 +23,7 @@ linear number of times, so its regret is linear.
 
 * `le_lintegral_epsGreedy`: each arm is pulled at least `T * ε / K` times on average.
 * `le_lintegral_regret_epsGreedy`: the expected regret is at least `T * ε / K * ∑ i, Δ i`.
+* `isProbabilityMeasure_epsGreedy`: the program returns with probability `1`.
 -/
 
 @[expose] public section
@@ -229,3 +230,33 @@ theorem le_lintegral_regret_epsGreedy {K : ℕ} (reward : ℕ → Measure ℝ)
   rw [lintegral_const_mul _ (by fun_prop), mul_comm]
   gcongr
   exact le_lintegral_epsGreedy reward h0 h1 T (Finset.mem_range.1 hi)
+
+namespace EpsilonGreedy
+
+/-- The two tables of the program, updated at a random arm, depend measurably on the randomness. -/
+lemma measurable_updateTables {α : Type*} [MeasurableSpace α] {pulls : α → ℕ → ℕ}
+    {mean : α → ℕ → ℝ} {arm : α → ℕ} {x : α → ℝ} (hp : Measurable pulls) (hm : Measurable mean)
+    (ha : Measurable arm) (hx : Measurable x) :
+    Measurable fun a ↦ ForInStep.yield
+      (Function.update (pulls a) (arm a) (pulls a (arm a) + 1),
+        Function.update (mean a) (arm a)
+          (mean a (arm a) + (x a - mean a (arm a)) / ((pulls a (arm a) + 1 : ℕ) : ℝ))) :=
+  measurable_bind_of_countable (F := fun i a ↦ ForInStep.yield
+    (Function.update (pulls a) i (pulls a i + 1),
+      Function.update (mean a) i (mean a i + (x a - mean a i) / ((pulls a i + 1 : ℕ) : ℝ))))
+    (fun i ↦ by fun_prop) ha
+
+end EpsilonGreedy
+
+-- ANCHOR: isProbabilityMeasure_epsGreedy
+/-- The program returns with probability `1`. -/
+theorem isProbabilityMeasure_epsGreedy {K : ℕ} (hK : 0 < K) (reward : ℕ → Measure ℝ)
+    [∀ i, IsProbabilityMeasure (reward i)] (ε : ℝ) (T : ℕ) :
+    IsProbabilityMeasure (epsGreedy (m := Measure) K reward ε T) := by
+  rdo_prob
+  -- What is left is that the updates of the two tables are measurable.
+  all_goals first
+    | exact measurable_updateTables (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
+    | exact .of_forall fun _ _ ↦
+        measurable_updateTables (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
+-- ANCHOR_END: isProbabilityMeasure_epsGreedy

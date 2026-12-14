@@ -46,6 +46,24 @@ With `m := Measure`, the program is the measure `μ` conditioned on the set of a
 
 Let $`A` be the set of accepted values. The loop accepts at round $`n + 1` with the measure $`(1 - \mu(A))^n \, \mu(\,\cdot \cap A)`. A loop in `Measure` is the sum of these measures over $`n`, and the geometric series gives the factor $`1 / \mu(A)`. The same lemma, `Measure.loop_reject`, proves the next two examples.
 
+# Feature: unbounded loops
+
+:::::html div (id := "feature")
+In `Measure`, a `repeat` or `while` loop is the sum, over $`n`, of the laws of the runs that leave it at round $`n`. Such a loop needs no termination proof, and its mass is the probability that it ends. The lemma behind the theorem above is about any loop whose rounds are independent and identical:
+
+:::htmlDiv (class := "theorem")
+```anchorTerm loop_reject
+theorem loop_reject (ρ : Measure Ω) [IsProbabilityMeasure ρ] {p : Ω → Prop} [DecidablePred p]
+    (hp : MeasurableSet {x | p x}) {h : Ω → σ} (hh : Measurable h) (b : σ) :
+    loop (fun _ ↦ ρ.bind fun x ↦
+      if p x then dirac (ForInStep.done (h x)) else dirac (ForInStep.yield b)) b =
+      (ρ[|{x | p x}]).map h
+```
+:::
+
+Here `ForInStep.done` leaves the loop with a value, and `ForInStep.yield` goes to the next round.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/Rejection.lean)
 

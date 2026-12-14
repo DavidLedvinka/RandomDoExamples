@@ -58,6 +58,7 @@ theorem loop_eq_smul {f : σ → Measure (ForInStep σ)} (hf : Measurable f) {b 
   ext s hs
   simp [loop, Measure.sum_apply _ hs, hexit, ENNReal.tsum_mul_right, ENNReal.tsum_geometric]
 
+-- ANCHOR: loop_reject
 /-- A loop that draws from a probability measure `ρ` until the value drawn satisfies `p` exits with
 the measure `ρ` conditioned on `p`. -/
 theorem loop_reject (ρ : Measure Ω) [IsProbabilityMeasure ρ] {p : Ω → Prop} [DecidablePred p]
@@ -65,6 +66,7 @@ theorem loop_reject (ρ : Measure Ω) [IsProbabilityMeasure ρ] {p : Ω → Prop
     loop (fun _ ↦ ρ.bind fun x ↦
       if p x then dirac (ForInStep.done (h x)) else dirac (ForInStep.yield b)) b =
       (ρ[|{x | p x}]).map h := by
+-- ANCHOR_END: loop_reject
   have hbody : Measurable fun x ↦
       if p x then dirac (ForInStep.done (h x)) else dirac (ForInStep.yield b) :=
     .ite hp (by fun_prop) (by fun_prop)

@@ -99,6 +99,9 @@ main .theorem code.hl.lean.block {
 }
 .katex-display { overflow-x: auto; overflow-y: hidden; }
 
+/* Links to the notes on features should show their heading, which is just above. */
+#feature { scroll-margin-top: 4.5rem; }
+
 .pager {
   display: flex;
   flex-wrap: wrap;

@@ -45,6 +45,14 @@ def fairCoin [MeasurableSpaceLoop m] [HasBernoulli m R] (p : R) : m Bool := rdo
 
 end Program
 
+-- ANCHOR: readings
+/-- With real numbers, in the monad `Measure`: for each bias, a measure on `Bool`. -/
+noncomputable example : ℝ → Measure Bool := fairCoin (m := Measure)
+
+/-- With floating-point numbers, in the monad `VariatesIO`: for each bias, a sampler. -/
+example : Float → VariatesIO Bool := fairCoin (m := VariatesIO)
+-- ANCHOR_END: readings
+
 /-- The program returns the first of two flips, conditioned on the flips being different. -/
 theorem fairCoin_eq_map_cond (p : ℝ) :
     fairCoin (m := Measure) p =

@@ -65,6 +65,20 @@ Write $`h(n)` for the probability of ruin from $`n` coins and $`r = (1 - p)/p`. 
 
 For $`r \ge 1` the sum is unbounded, so $`c = 0`. For $`r < 1`, the function $`r^n` is a supermartingale that bounds $`h(n)`, by the rule `wp_loop_le` of RandomDo. So $`h(n)` tends to 0, which fixes $`c = 1 - r` and $`h(n) = r^n`.
 
+# Feature: programs that may not return
+
+:::::html div (id := "feature")
+A program read in `Measure` is not always a probability measure: the missing mass is the probability that it never returns. But its mass is at most 1. The tactic `rdo_subprob` proves this by walking through the program, with no argument about termination:
+
+```anchor ruin_apply_univ_le_one
+/-- The program returns with probability at most `1`, whether or not its loop ends. -/
+lemma ruin_apply_univ_le_one (p : ℝ) (a : ℕ) : ruin (m := Measure) p a Set.univ ≤ 1 := by
+  rdo_subprob
+```
+
+A mass of exactly 1 means that the program returns almost surely. For a `while` loop, this needs an argument about the program, like the one above.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/GamblersRuin.lean)
 

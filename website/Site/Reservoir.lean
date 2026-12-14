@@ -50,6 +50,23 @@ The output is the average of the Dirac masses at the elements of the stream, so 
 
 By induction on the rest of the stream, with the invariant of the loop: after $`n` elements, the element kept counts for $`n` of them. If $`k` elements remain, the final law gives weight $`n / (n + k)` to the element kept and $`1 / (n + k)` to each of the others.
 
+# Feature: mutable variables
+
+:::::html div (id := "feature")
+The `rdo` notation follows Lean’s `do` notation, with mutable variables, `for` and `while` loops, `break` and `return`. The mutable variables of a loop become its state, here the pair `(kept, n)`, and its body becomes a function of this state. So the program is a loop on this state by definition, and the lemma below is proved by `rfl`:
+
+```anchor step
+/-- The body of the loop, which reads `x` in the state `(kept, n)`. -/
+noncomputable def step (x : α) (s : α × ℕ) : Measure (ForInStep (α × ℕ)) :=
+  (uniformInterval 0 (s.2 + 1) : Measure ℕ).bind fun i ↦
+    if i = 0 then Measure.dirac (.yield (x, s.2 + 1)) else Measure.dirac (.yield (s.1, s.2 + 1))
+
+/-- The program, as a loop on the state `(kept, n)` started at `(a, 1)`. -/
+lemma reservoir_eq_mForIn (a : α) (xs : List α) :
+    reservoir (m := Measure) a xs = mForIn xs (a, 1) step >>=ₘ fun s ↦ mPure s.1 := rfl
+```
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/Reservoir.lean)
 

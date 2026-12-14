@@ -214,10 +214,12 @@ lemma flow_symm (hπ : Measurable logπ) {A B : Set ℝ} (hA : MeasurableSet A)
 
 end Flow
 
+-- ANCHOR: stepKernel
 /-- One step of the chain, as a kernel: `rdo_measurable` proves that the program is measurable. -/
 noncomputable def stepKernel (hπ : Measurable logπ) (v : ℝ≥0) : Kernel ℝ ℝ where
   toFun := mhStep (m := Measure) logπ v
   measurable' := by rdo_measurable
+-- ANCHOR_END: stepKernel
 
 end MetropolisHastings
 

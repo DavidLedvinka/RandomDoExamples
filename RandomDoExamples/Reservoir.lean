@@ -53,10 +53,16 @@ namespace Reservoir
 
 variable {α : Type} [MeasurableSpace α]
 
+-- ANCHOR: step
 /-- The body of the loop, which reads `x` in the state `(kept, n)`. -/
 noncomputable def step (x : α) (s : α × ℕ) : Measure (ForInStep (α × ℕ)) :=
   (uniformInterval 0 (s.2 + 1) : Measure ℕ).bind fun i ↦
     if i = 0 then Measure.dirac (.yield (x, s.2 + 1)) else Measure.dirac (.yield (s.1, s.2 + 1))
+
+/-- The program, as a loop on the state `(kept, n)` started at `(a, 1)`. -/
+lemma reservoir_eq_mForIn (a : α) (xs : List α) :
+    reservoir (m := Measure) a xs = mForIn xs (a, 1) step >>=ₘ fun s ↦ mPure s.1 := rfl
+-- ANCHOR_END: step
 
 lemma measurable_step (x : α) : Measurable (step x) := by
   have : Measurable fun s : α × ℕ ↦ (rdo
@@ -119,14 +125,13 @@ theorem reservoir_eq_sum_dirac {α : Type} [MeasurableSpace α] (a : α) (xs : L
     reservoir (m := Measure) a xs =
       ((a :: xs).length : ℝ≥0∞)⁻¹ • ((a :: xs).map Measure.dirac).sum := by
 -- ANCHOR_END: reservoir_eq_sum_dirac
-  have hbind : reservoir (m := Measure) a xs =
-      (mForIn (m := Measure) xs (a, 1) step).bind fun s ↦ Measure.dirac s.1 := rfl
   refine Measure.ext_of_lintegral _ fun Q hQ ↦ ?_
   have hsum (ys : List α) : ∫⁻ x, Q x ∂(ys.map Measure.dirac).sum = (ys.map Q).sum := by
     induction ys with
     | nil => simp
     | cons y ys ih => simp [lintegral_add_measure, lintegral_dirac' _ hQ, ih]
-  rw [hbind, Measure.lintegral_bind (by fun_prop) hQ.aemeasurable, lintegral_smul_measure, hsum]
+  simp only [reservoir_eq_mForIn, mBind_def, mPure_def]
+  rw [Measure.lintegral_bind (by fun_prop) hQ.aemeasurable, lintegral_smul_measure, hsum]
   simp_rw [lintegral_dirac' _ hQ]
   rw [lintegral_mForIn_step hQ xs a one_ne_zero]
   simp [add_comm]

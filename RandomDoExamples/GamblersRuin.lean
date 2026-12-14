@@ -48,6 +48,12 @@ def ruin [MeasurableSpaceLoop m] [HasBernoulli m R] (p : R) (a : ℕ) : m ℕ :=
 
 end Program
 
+-- ANCHOR: ruin_apply_univ_le_one
+/-- The program returns with probability at most `1`, whether or not its loop ends. -/
+lemma ruin_apply_univ_le_one (p : ℝ) (a : ℕ) : ruin (m := Measure) p a Set.univ ≤ 1 := by
+  rdo_subprob
+-- ANCHOR_END: ruin_apply_univ_le_one
+
 namespace GamblersRuin
 
 /-- The body of the loop: one round, from the state `(coins, rounds)`. -/
@@ -171,7 +177,7 @@ theorem ruin_apply_univ {p : ℝ} (h0 : 0 < p) (h1 : p ≤ 1) (a : ℕ) :
   have hr : 0 ≤ r := div_nonneg (by linarith) h0.le
   have hle_one (n : ℕ) : prob p (n, 0) ≤ 1 := by
     rw [← ruin_univ_eq_prob]
-    rdo_subprob
+    exact ruin_apply_univ_le_one p n
   have htop (n : ℕ) : prob p (n, 0) ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top (hle_one n)
   -- The probability of ruin `h n` from `n` coins, as a real number, and its recursion.
   let h (n : ℕ) : ℝ := (prob p (n, 0)).toReal

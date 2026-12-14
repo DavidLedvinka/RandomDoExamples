@@ -64,6 +64,26 @@ The two outputs are Gaussians of the same variance, whose means differ by at mos
 
 David Ledvinka has a more general development for RandomDo, with vectors and calibrated noise: see the [pull request](https://github.com/LeanMachineLearning/RandomDo/pull/16).
 
+# Feature: the distributions of Mathlib
+
+:::::html div (id := "feature")
+Read in `Measure`, a program is a measure of Mathlib, and so are the distributions that it draws from: `gaussian` is `gaussianReal`. The proof can then start by computing the law of the program.
+
+```anchor clippedSum
+/-- The sum of the clipped values. -/
+noncomputable def clippedSum (xs : List ℝ) : ℝ := (xs.map fun x ↦ min 1 (max 0 x)).sum
+```
+
+:::htmlDiv (class := "theorem")
+```anchorTerm noisySum_eq_gaussianReal
+lemma noisySum_eq_gaussianReal (v : ℝ≥0) (xs : List ℝ) :
+    noisySum (m := Measure) v xs = gaussianReal (clippedSum xs) v
+```
+:::
+
+After this lemma, the proof is about two Gaussian distributions, and no longer about a program.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/GaussianMechanism.lean)
 ::::

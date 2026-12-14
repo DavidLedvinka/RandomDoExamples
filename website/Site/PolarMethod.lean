@@ -55,6 +55,12 @@ The output is exactly a pair of independent standard Gaussians: the measure on t
 
 By the rejection sampling lemma, the point kept is uniform on the disc. In polar coordinates $`(r, \theta)`, the program sends it to the point of angle $`\theta` and radius $`t = \sqrt{-4 \log r}`. The change of variables $`r = e^{-t^2/4}` turns the density $`r \, \mathrm{d}r \, \mathrm{d}\theta` into $`\tfrac{t}{2} e^{-t^2/2} \, \mathrm{d}t \, \mathrm{d}\theta`, which is a multiple of the Gaussian density on the plane in polar coordinates.
 
+# Feature: abstract scalars
+
+:::::html div (id := "feature")
+The class `Scalar R` gives to `R` the arithmetic operations, the numerals, and the functions `exp`, `log` and `sqrt`. It has no axioms, because floating-point numbers satisfy few of them. With `R := ℝ`, these are the functions of Mathlib, so its theorems on integrals and changes of variables apply to the program. With `R := Float`, they are those of Lean’s `Float`, and the program runs.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/PolarMethod.lean)
 

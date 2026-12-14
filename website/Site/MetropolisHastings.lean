@@ -80,6 +80,21 @@ theorem bind_mhChain_target {logπ : ℝ → ℝ} (hπ : Measurable logπ) (v : 
 
 A rejected move stays in place, which is symmetric in `A` and `B`. An accepted move from $`x` to $`y` has density $`\pi(x) \, \varphi(y - x) \min(1, \pi(y)/\pi(x)) = \min(\pi(x), \pi(y)) \, \varphi(y - x)`, where $`\varphi` is the density of the Gaussian proposal. This is also symmetric.
 
+# Feature: programs as Markov kernels
+
+:::::html div (id := "feature")
+In Mathlib, a Markov chain is given by a kernel: a family of measures that depends measurably on a parameter. The tactic `rdo_measurable` proves that a program depends measurably on its argument, which makes it a kernel:
+
+```anchor stepKernel
+/-- One step of the chain, as a kernel: `rdo_measurable` proves that the program is measurable. -/
+noncomputable def stepKernel (hπ : Measurable logπ) (v : ℝ≥0) : Kernel ℝ ℝ where
+  toFun := mhStep (m := Measure) logπ v
+  measurable' := by rdo_measurable
+```
+
+The tactic uses the hypothesis `hπ`, that the log-density is measurable. The results of Mathlib on reversible kernels then apply to the program.
+:::::
+
 ::::htmlDiv (class := "pager")
 [Source](https://github.com/LeanMachineLearning/RandomDoExamples/blob/main/RandomDoExamples/MetropolisHastings.lean)
 
